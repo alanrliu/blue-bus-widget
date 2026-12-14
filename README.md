@@ -13,6 +13,7 @@ A Scriptable iOS home-screen widget for the Bi-Co Blue Bus. Supports small (2x2)
 ## Known limitations
 
 - iOS only, Android support may be possible using a similar/same script.
+- The Extra Large full page widget is exclusive to iOS 27. Other widgets work on older versions, but I haven't tested it on a device older than iOS 18.
 - No live GPS: This widget is timetable-only, there aren't ways to find actual location of bus, and I didn't want to bother with your device's locations.
 - School breaks or last minute updates are not included.
 - Sun/Sat use a single "leaves HC" column (Stokes). Saturday's Suburban Square and South Lot stops are not shown.
