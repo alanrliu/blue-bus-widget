@@ -205,7 +205,7 @@ function ymd(d) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// Nutrislice week JSON → food names in the day's first station ("The Main Line").
+// Nutrislice week JSON  food names in the day's first station ("The Main Line").
 function hcItems(week, date) {
   const day = ((week && week.days) || []).find(d => d.date === ymd(date));
   const out = [];
@@ -221,7 +221,7 @@ function decodeEntities(s) {
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&amp;/g, '&');
 }
 
-// BMC menus page HTML → [{ hall, items, brunch }]. The page is hand-typed accordions:
+// BMC menus page HTML [{ hall, items, brunch }]. The page is hand-typed accordions:
 // one per hall, one toggle per day ("Monday  12.14" or "12/14"), meals as
 // "LUNCH<br>item<br>item..." paragraphs.
 // ponytail: regex scrape; breaks if BMC restructures the page, and items split across
@@ -255,7 +255,7 @@ function bmcHalls(html, date, meal) {
   return out;
 }
 
-// → { type, items }; type is 'brunch' when lunch was empty and brunch was used instead.
+//  { type, items }; type is 'brunch' when lunch was empty and brunch was used instead.
 async function fetchHC(meal, date) {
   const get = async type => {
     const req = new Request(`${HC_MENU_API}${type}/${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}/`);
@@ -370,7 +370,7 @@ function buildMedium(w, now, meals, stacked) {
   const sizes = { header: 12, headerGap: 6, big: 24, small: 15, bigDelta: 14, smallDelta: 12, rowGap: 3 };
   const bmc = nextDepartures(SCHEDULE, 'leavesBMC', now, ROWS_PER_SIDE);
   const hc  = nextDepartures(SCHEDULE, 'leavesHC',  now, ROWS_PER_SIDE);
-  addColumn(body, 'From BMC →', bmc, sizes);
+  addColumn(body, 'From BMC ', bmc, sizes);
 
   const divider = body.addStack();
   divider.size = new Size(1, 0);
