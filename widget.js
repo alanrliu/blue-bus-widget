@@ -20,7 +20,8 @@ const BMC_MENU_URL = 'https://www.brynmawr.edu/inside/offices-services/dining-se
 const MEALS_CACHE_FILE = 'blue-bus-meals.json';
 const MEALS_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
 const MEALS_FETCH_TIMEOUT_S = 8;
-const MEAL_ITEMS = 4;
+const MEAL_ITEMS = 4;     // per BMC hall
+const HC_MEAL_ITEMS = 5;  // Haverford DC minimum; grows to match the BMC column's height
 
 // Schedule is noted in minutes since midnight.
 // ---- BEGIN SCHEDULE (OFFLINE FALLBACK, USES REPO INSTEAD MOST TIMES) ----
@@ -297,11 +298,11 @@ async function loadMeals(now, both) {
   return data;
 }
 
-function addMealList(col, label, items) {
+function addMealList(col, label, items, max = MEAL_ITEMS) {
   const l = col.addText(label);
-  l.font = Font.semiboldSystemFont(10);
+  l.font = Font.boldSystemFont(12);
   l.textColor = ACCENT;
-  for (const item of items.slice(0, MEAL_ITEMS)) {
+  for (const item of items.slice(0, max)) {
     const t = col.addText(item);
     t.font = Font.systemFont(11);
     t.textColor = FG;
@@ -339,7 +340,9 @@ function addMeal(parent, m) {
   const hc = body.addStack();
   hc.layoutVertically();
   hc.url = hcMenuUrl(m.hcType || m.meal, new Date(m.date));
-  addMealList(hc, 'Haverford DC', m.hc.length ? m.hc : ['no menu posted']);
+  // One list vs BMC's (usually) two halls: fill the same number of lines the BMC column uses.
+  const bmcLines = m.bmc.reduce((n, h) => n + 1 + Math.min(h.items.length, MEAL_ITEMS), 0);
+  addMealList(hc, 'Haverford DC', m.hc.length ? m.hc : ['no menu posted'], Math.max(HC_MEAL_ITEMS, bmcLines - 1));
 }
 
 function addMeals(w, meals, stacked) {
