@@ -1,14 +1,14 @@
-# Blue Bus Widget
+# Bi-Co Widget
 
-A Scriptable iOS home-screen widget for the Bi-Co Blue Bus. Supports small (2x2), and medium (4x2), split into two columns: next departures leaving Bryn Mawr on the left, next departures leaving Haverford on the right. Tap the widget to open the official schedule page.
+A Scriptable iOS home-screen widget for the Bi-Co Blue Bus. Supports small (2x2), medium (4x2), and large (4x4). Medium and large are split into two columns: next departures leaving Bryn Mawr on the left, next departures leaving Haverford on the right. Large also shows the next lunch or dinner at Erdman, New Dorm, and the Haverford DC. Extra-large (the full-page 4x6 size on iPhone with iOS 27, or the wide size on iPad) shows both lunch and dinner. On large and extra-large, tapping the bus times opens the bus schedule and tapping a menu opens that dining hall's full menu. Tap the widget to open the official schedule page.
 
 ## Install (5 steps)
 
 1. Install **Scriptable** (free) from the App Store.
 2. Open `widget.js` in this repo. Copy the entire file.
-3. Open Scriptable → tap `+` (top right) → paste → tap ▶ (bottom right) once. It saves itself as "Blue Bus" and deletes the untitled file it was pasted into, then puts up an alert. Close the editor and "Blue Bus" is in your script list.
-4. Long-press an empty spot on your home screen → tap `+` (top left) → search "Scriptable" → pick the **small** or **medium** size → **Add Widget**.
-5. Long-press the new widget → **Edit Widget** → set Script to "Blue Bus".
+3. Open Scriptable → tap `+` (top right) → paste → tap ▶ (bottom right) once. It saves itself as "Bi-Co Widget" and deletes the untitled file it was pasted into, then puts up an alert. Close the editor and "Bi-Co Widget" is in your script list.
+4. Long-press an empty spot on your home screen → tap the paintbrush (top left) → search "Scriptable" → pick the **small**, **medium**, or **large** size → **Add Widget**.
+5. Long-press the new widget → **Edit Widget** → set Script to "Bi-Co Widget".
 
 ## Known limitations
 

@@ -41,8 +41,8 @@ class FileManager {
 const Script = { name: () => __FS.name };
 `;
 
-const pure = STUBS + WIDGET.slice(0, idx) + '\nreturn { SCHEDULE, nextDepartures, fmtTime, fmtDelta, nextRefreshMinutes, renameSelf, REFRESH_MIN_MIN, REFRESH_MAX_MIN };\n';
-const { SCHEDULE, nextDepartures, fmtTime, fmtDelta, nextRefreshMinutes, renameSelf, REFRESH_MIN_MIN, REFRESH_MAX_MIN } = new Function(pure)();
+const pure = STUBS + WIDGET.slice(0, idx) + '\nreturn { SCHEDULE, nextDepartures, fmtTime, fmtDelta, nextRefreshMinutes, renameSelf, REFRESH_MIN_MIN, REFRESH_MAX_MIN, nextMeals, hcItems, bmcHalls };\n';
+const { SCHEDULE, nextDepartures, fmtTime, fmtDelta, nextRefreshMinutes, renameSelf, REFRESH_MIN_MIN, REFRESH_MAX_MIN, nextMeals, hcItems, bmcHalls } = new Function(pure)();
 
 // Helper: build a Date whose (day-of-week, hh, mm) is exactly what the
 // widget will read. The absolute date doesn't matter — nextDepartures
@@ -158,25 +158,78 @@ check('clamps down across an overnight gap', () => {
 });
 
 console.log('renameSelf — pasted script renames its own file');
-check('iCloud: Untitled Script.js becomes Blue Bus.js', () => {
+check('iCloud: Untitled Script.js becomes Bi-Co Widget.js', () => {
   globalThis.__FS = { name: 'Untitled Script', iCloud: { '/docs/Untitled Script.js': 'SRC' }, local: {} };
   assert.strictEqual(renameSelf(), true);
-  assert.deepStrictEqual(__FS.iCloud, { '/docs/Blue Bus.js': 'SRC' });
+  assert.deepStrictEqual(__FS.iCloud, { '/docs/Bi-Co Widget.js': 'SRC' });
 });
 check('iCloud Drive off falls back to the local folder', () => {
   globalThis.__FS = { name: 'Untitled Script 2', iCloud: null, local: { '/docs/Untitled Script 2.js': 'SRC' } };
   assert.strictEqual(renameSelf(), true);
-  assert.deepStrictEqual(__FS.local, { '/docs/Blue Bus.js': 'SRC' });
+  assert.deepStrictEqual(__FS.local, { '/docs/Bi-Co Widget.js': 'SRC' });
 });
 check('re-paste over an existing install overwrites it', () => {
-  globalThis.__FS = { name: 'Untitled Script', iCloud: { '/docs/Untitled Script.js': 'NEW', '/docs/Blue Bus.js': 'OLD' }, local: {} };
+  globalThis.__FS = { name: 'Untitled Script', iCloud: { '/docs/Untitled Script.js': 'NEW', '/docs/Bi-Co Widget.js': 'OLD' }, local: {} };
   assert.strictEqual(renameSelf(), true);
-  assert.deepStrictEqual(__FS.iCloud, { '/docs/Blue Bus.js': 'NEW' });
+  assert.deepStrictEqual(__FS.iCloud, { '/docs/Bi-Co Widget.js': 'NEW' });
 });
-check('already named Blue Bus is a no-op', () => {
-  globalThis.__FS = { name: 'Blue Bus', iCloud: { '/docs/Blue Bus.js': 'SRC' }, local: {} };
+check('already named Bi-Co Widget is a no-op', () => {
+  globalThis.__FS = { name: 'Bi-Co Widget', iCloud: { '/docs/Bi-Co Widget.js': 'SRC' }, local: {} };
   assert.strictEqual(renameSelf(), false);
-  assert.deepStrictEqual(__FS.iCloud, { '/docs/Blue Bus.js': 'SRC' });
+  assert.deepStrictEqual(__FS.iCloud, { '/docs/Bi-Co Widget.js': 'SRC' });
+});
+
+console.log('nextMeals');
+check('large: lunch before 3pm, dinner 3-8pm, tomorrow lunch after 8pm', () => {
+  const at = (h) => nextMeals(new Date(2026, 11, 14, h, 0), false);
+  assert.deepStrictEqual(at(14).meals, ['lunch']);
+  assert.strictEqual(at(14).date.getDate(), 14);
+  assert.deepStrictEqual(at(15).meals, ['dinner']);
+  assert.deepStrictEqual(at(20).meals, ['lunch']);
+  assert.strictEqual(at(20).date.getDate(), 15);
+});
+check('extra-large: today lunch + dinner, tomorrow after 8pm', () => {
+  const at = (h) => nextMeals(new Date(2026, 11, 14, h, 0), true);
+  assert.deepStrictEqual(at(17).meals, ['lunch', 'dinner']);
+  assert.strictEqual(at(17).date.getDate(), 14);
+  assert.deepStrictEqual(at(21).meals, ['lunch', 'dinner']);
+  assert.strictEqual(at(21).date.getDate(), 15);
+});
+
+console.log('hcItems — Nutrislice week JSON');
+check('takes the first station only, for the right day', () => {
+  const food = (name) => ({ is_section_title: false, food: { name } });
+  const title = (text) => ({ is_section_title: true, text, food: null });
+  const week = { days: [
+    { date: '2026-12-13', menu_items: [title('The Main Line'), food('Wrong Day')] },
+    { date: '2026-12-14', menu_items: [title('The Main Line'), food('Chicken Masala'), food('Chana Masala'), title('Featured Bar'), food('Chips')] },
+  ] };
+  assert.deepStrictEqual(hcItems(week, new Date(2026, 11, 14)), ['Chicken Masala', 'Chana Masala']);
+  assert.deepStrictEqual(hcItems(week, new Date(2026, 11, 20)), []);
+});
+
+console.log('bmcHalls — BMC menus page HTML');
+const BMC_HTML = `
+<h2 class="accordion__header">
+    New Dorm Dining Hall
+  </h2>
+<button class="accordion__toggle" aria-expanded="false">Sunday 12.13<span></span></button>
+<div class="accordion__content"><p>BRUNCH<br>Wrong Day</p></div>
+<button class="accordion__toggle" aria-expanded="false">Monday  12.14<span></span></button>
+<div class="accordion__content"><p><br>LUNCH<br>Salmon Patties<br>Pasta with Beans &amp;<br>Greens V</p><p>DINNER<br>Beyond Burger V<br>&nbsp;</p></div>
+<h2 class="accordion__header">Erdman Dining Hall</h2>
+<button class="accordion__toggle" aria-expanded="false">Monday  12/14<span></span></button>
+<div class="accordion__content"><p>BREAKFAST<br>Pancakes*</p><p>LUNCH<br>Black Bean Burger*</p></div>`;
+check('finds each hall\'s meal for the date, rejoins split items', () => {
+  const mon = new Date(2026, 11, 14);
+  assert.deepStrictEqual(bmcHalls(BMC_HTML, mon, 'lunch'), [
+    { hall: 'New Dorm', items: ['Salmon Patties', 'Pasta with Beans & Greens V'], brunch: false },
+    { hall: 'Erdman', items: ['Black Bean Burger*'], brunch: false },
+  ]);
+  assert.deepStrictEqual(bmcHalls(BMC_HTML, mon, 'dinner'), [{ hall: 'New Dorm', items: ['Beyond Burger V'], brunch: false }]);
+});
+check('weekend lunch slot reads BRUNCH and flags it', () => {
+  assert.deepStrictEqual(bmcHalls(BMC_HTML, new Date(2026, 11, 13), 'lunch'), [{ hall: 'New Dorm', items: ['Wrong Day'], brunch: true }]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

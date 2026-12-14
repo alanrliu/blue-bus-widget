@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>Bi-Co Blue Bus Widget</title>
-  <meta name="description" content="Home-screen iOS widget for the Bi-Co Blue Bus schedule. Install in a few steps." />
+  <title>Bi-Co Widget</title>
+  <meta name="description" content="Home-screen iOS widget for the Bi-Co Blue Bus schedule and dining hall menus. Install in a few steps." />
   <meta name="theme-color" content="#0b1e4f" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%8E%3C/text%3E%3C/svg%3E" />
   <style>
@@ -116,16 +116,16 @@
       font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
     }
 
-    ol.steps {
+    .steps {
       background: var(--card);
       border: 1px solid var(--card-border);
       border-radius: 16px;
       padding: 20px 20px 20px 44px;
       margin: 0 0 24px;
     }
-    ol.steps li { margin: 0 0 10px; }
-    ol.steps li:last-child { margin-bottom: 0; }
-    ol.steps b { color: var(--accent); }
+    .steps li { margin: 0 0 10px; }
+    .steps li:last-child { margin-bottom: 0; }
+    .steps b { color: var(--accent); }
     a { color: var(--accent); }
 
     footer { text-align: center; color: var(--fg-dim); font-size: 12px; margin-top: 16px; }
@@ -140,21 +140,18 @@
 <body>
   <main>
     <header>
-      <h1>🚎 Blue Bus Widget</h1>
-      <p class="tag">Next Haverford College <—> Bryn Mawr College bus on your home screen.</p>
-      <p class="tag">For iOS users. Few clicks and you're done.</p>
+      <h1>Bi-Co Widget</h1>
+      <p class="tag">Haverford/Bryn Mawr College bus on your home screen, plus dining hall menus.</p>
+      <p class="tag">Optimized for iOS 27.</p>
     </header>
 
-    <div class="video-wrap" id="video-wrap">
-      <video id="demo" playsinline muted autoplay loop
-             poster="./poster.jpg" style="display:none">
-        <source src="./demo.mp4" type="video/mp4" />
-      </video>
-      <div class="video-placeholder" id="video-placeholder">
-        Screen recording goes here.<br />
-        Save it as <kbd>demo.mp4</kbd> next to this page.
-      </div>
-    </div>
+    <ul class="steps">
+      <h2>What each size shows</h2>
+      <li><b>Small:</b> the next bus from each campus.</li>
+      <li><b>Medium:</b> the next three buses from each campus.</li>
+      <li><b>Large:</b> the next three buses from each campus, plus the next meal at Erdman (BMC), New Dorm (BMC), and the Haverford DC. That's lunch until 3pm, dinner from 3 to 8pm, and tomorrow's lunch after that.</li>
+      <li><b>Extra Large:</b> the next three buses from each campus, plus lunch and dinner for the day (brunch if a weekend). After 8pm it shows tomorrow's. Needs iOS 27.</li>
+    </ul>
 
     <div class="copy-card">
       <h2>Copy the widget script</h2>
@@ -171,14 +168,27 @@
       <h2>Installation steps</h2>
       <li>Install <a href="https://apps.apple.com/us/app/scriptable/id1405459188">Scriptable</a> from the App Store (free).</li>
       <li>Tap the copy button above.</li>
-      <li>Open Scriptable → tap <b>+</b> (top right) → paste → tap <b>&#9654;</b> once. It saves itself as <b>Blue Bus</b>.</li>
-      <li>Long-press home screen → <b>+</b> → search <b>Scriptable</b> → pick <b>Small/Medium</b> (as desired) → Add Widget.</li>
-      <li>Long-press the new widget → <b>Edit Widget</b> → set Script to <b>Blue Bus</b>.</li>
+      <li>Open Scriptable → tap <b>+</b> (top right) → paste → tap <b>&#9654;</b> once. It saves itself as <b>Bi-Co Widget</b>.</li>
+      <li>Long-press home screen → <b>🖌</b> (paintbrush) → search <b>Scriptable</b> → pick <b>Small/Medium/Large/Extra Large</b> (as desired) → Add Widget.</li>
+      <li>Long-press the new widget → <b>Edit Widget</b> → set Script to <b>Bi-Co Widget</b>.</li>
     </ol>
+
+    <div class="video-wrap" id="video-wrap">
+      <video id="demo" playsinline muted autoplay loop
+             poster="./poster.jpg" style="display:none">
+        <source src="./demo.mp4" type="video/mp4" />
+      </video>
+      <div class="video-placeholder" id="video-placeholder">
+        Screen recording goes here.<br />
+        Save it as <kbd>demo.mp4</kbd> next to this page.
+      </div>
+    </div>
 
     <footer>
       Not affiliated with Bryn Mawr or Haverford Colleges. Schedule from
-      <a href="https://www.brynmawr.edu/inside/offices-services/transportation/blue-bus">Bryn Mawr College's website</a> Submit feedback or issues <a href="https://forms.gle/A8yb5vTPiPhsP5vAA">here</a>.
+      <a href="https://www.brynmawr.edu/inside/offices-services/transportation/blue-bus">Bryn Mawr College's website</a>. Menus from
+      <a href="https://www.brynmawr.edu/inside/offices-services/dining-services/menus">Bryn Mawr Dining Services</a> and
+      <a href="https://www.haverford.edu/dining-services/dining-center">Haverford Dining Services</a>. Submit feedback or issues <a href="https://forms.gle/A8yb5vTPiPhsP5vAA">here</a>.
     </footer>
   </main>
 

@@ -1,7 +1,7 @@
 // icon-color: blue; icon-glyph: bus;
 
 // MAKE SURE YOU COPY ALL CONTENTS OF THIS SCRIPT FOR IT TO WORK
-// Blue Bus (Bi-Co) — Scriptable small/medium widget
+// Bi-Co Widget — Scriptable widget: Blue Bus times, plus dining menus on large sizes
 // Left: next departures from BMC. Right: next departures from HC.
 // Tap opens the official schedule page.
 // Schedule auto-updates: the widget fetches schedule.json from the Vercel site daily. 
@@ -12,7 +12,15 @@ const SCHEDULE_CACHE_FILE = 'blue-bus-schedule.json';
 const SCHEDULE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const SCHEDULE_FETCH_TIMEOUT_S = 3;
 const ROWS_PER_SIDE = 3;
-const SCRIPT_NAME = 'Blue Bus';
+const SCRIPT_NAME = 'Bi-Co Widget';
+
+// Large / extra-large only: next lunch or dinner at each dining hall.
+const HC_MENU_API = 'https://haverfordcollege.api.nutrislice.com/menu/api/weeks/school/dining-location/menu-type/';
+const BMC_MENU_URL = 'https://www.brynmawr.edu/inside/offices-services/dining-services/menus';
+const MEALS_CACHE_FILE = 'blue-bus-meals.json';
+const MEALS_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
+const MEALS_FETCH_TIMEOUT_S = 8;
+const MEAL_ITEMS = 4;
 
 // Schedule is noted in minutes since midnight.
 // ---- BEGIN SCHEDULE (OFFLINE FALLBACK, USES REPO INSTEAD MOST TIMES) ----
@@ -177,7 +185,179 @@ function addUpdated(stack, now) {
   return t;
 }
 
-function buildMedium(w, now) {
+// ---- MEALS (large / extra-large) ----
+// Large: before 3pm today's lunch (brunch on weekends), 3pm–8pm dinner.
+// Extra-large / extra-large portrait (both = true): today's lunch + dinner. After 8pm either size rolls to tomorrow.
+function nextMeals(now, both) {
+  const h = now.getHours();
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (h >= 20 ? 1 : 0));
+  const meals = both ? ['lunch', 'dinner'] : [h >= 15 && h < 20 ? 'dinner' : 'lunch'];
+  return { meals, date };
+}
+
+// Tap target for the HC column: Nutrislice's own page for that menu type and day.
+function hcMenuUrl(type, date) {
+  return `https://haverfordcollege.nutrislice.com/menu/dining-location/${type}/${ymd(date)}`;
+}
+
+function ymd(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// Nutrislice week JSON → food names in the day's first station ("The Main Line").
+function hcItems(week, date) {
+  const day = ((week && week.days) || []).find(d => d.date === ymd(date));
+  const out = [];
+  for (const it of day ? day.menu_items : []) {
+    if (it.is_section_title) { if (out.length) break; continue; }
+    if (it.food && it.food.name) out.push(it.food.name);
+  }
+  return out;
+}
+
+function decodeEntities(s) {
+  return s.replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#0*39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&amp;/g, '&');
+}
+
+// BMC menus page HTML → [{ hall, items, brunch }]. The page is hand-typed accordions:
+// one per hall, one toggle per day ("Monday  12.14" or "12/14"), meals as
+// "LUNCH<br>item<br>item..." paragraphs.
+// ponytail: regex scrape; breaks if BMC restructures the page, and items split across
+// lines by the editor are only rejoined when the first line ends in '&' or ','.
+function bmcHalls(html, date, meal) {
+  const dateRe = new RegExp(`(^|\\D)0?${date.getMonth() + 1}[./]0?${date.getDate()}(?!\\d)`);
+  const want = meal === 'dinner' ? /^DINNER$/ : /^(LUNCH|BRUNCH)$/;
+  const anyLabel = /^(BREAKFAST|BRUNCH|LUNCH|DINNER)$/;
+  const out = [];
+  for (const chunk of html.split('accordion__header').slice(1)) {
+    const hall = ((chunk.match(/^">\s*([^<]*?)\s*</) || [])[1] || '').replace(/\s*Dining Hall$/i, '');
+    const day = chunk.split('accordion__toggle').slice(1).find(d => dateRe.test(d.split('<span')[0]));
+    if (!hall || !day) continue;
+    const lines = decodeEntities(day.replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]*(>|$)/g, ''))
+      .split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean)
+      .reduce((acc, l) => {
+        const prev = acc[acc.length - 1];
+        if (prev && /[&,]$/.test(prev) && !anyLabel.test(l)) acc[acc.length - 1] = prev + ' ' + l;
+        else acc.push(l);
+        return acc;
+      }, []);
+    const start = lines.findIndex(l => want.test(l));
+    if (start < 0) continue;
+    const items = [];
+    for (const l of lines.slice(start + 1)) {
+      if (anyLabel.test(l)) break;
+      items.push(l);
+    }
+    if (items.length) out.push({ hall, items, brunch: lines[start] === 'BRUNCH' });
+  }
+  return out;
+}
+
+// → { type, items }; type is 'brunch' when lunch was empty and brunch was used instead.
+async function fetchHC(meal, date) {
+  const get = async type => {
+    const req = new Request(`${HC_MENU_API}${type}/${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}/`);
+    req.timeoutInterval = MEALS_FETCH_TIMEOUT_S;
+    return hcItems(await req.loadJSON(), date);
+  };
+  const items = await get(meal);
+  if (items.length || meal !== 'lunch') return { type: meal, items };
+  const brunch = await get('brunch');
+  return brunch.length ? { type: 'brunch', items: brunch } : { type: meal, items };
+}
+
+async function fetchBMCPage() {
+  const req = new Request(BMC_MENU_URL);
+  req.timeoutInterval = MEALS_FETCH_TIMEOUT_S;
+  return req.loadString();
+}
+
+// Cached per (date, meals) for MEALS_CACHE_TTL_MS; each side fails independently to [].
+// Returns [{ meal, date, hc, bmc }], one entry per meal.
+async function loadMeals(now, both) {
+  const { meals, date } = nextMeals(now, both);
+  const key = `${ymd(date)}-${meals.join('+')}`;
+  const fm = FileManager.local();
+  // Separate files so a large and an extra-large widget don't evict each other.
+  const path = fm.joinPath(fm.cacheDirectory(), (both ? 'day-' : '') + MEALS_CACHE_FILE);
+  let cached = null;
+  try { cached = JSON.parse(fm.readString(path)); } catch (e) {}
+  if (cached && cached.key === key && Date.now() - cached.at < MEALS_CACHE_TTL_MS) return cached.data;
+  const [bmcHtml, ...hcLists] = await Promise.all([
+    fetchBMCPage().catch(() => ''),
+    ...meals.map(m => fetchHC(m, date).catch(() => ({ type: m, items: [] }))),
+  ]);
+  const data = meals.map((meal, i) => ({
+    meal, date: date.getTime(), hc: hcLists[i].items, hcType: hcLists[i].type, bmc: bmcHalls(bmcHtml, date, meal),
+  }));
+  if (data.some(d => d.hc.length || d.bmc.length)) fm.writeString(path, JSON.stringify({ key, at: Date.now(), data }));
+  else if (cached && cached.key === key) return cached.data;
+  return data;
+}
+
+function addMealList(col, label, items) {
+  const l = col.addText(label);
+  l.font = Font.semiboldSystemFont(10);
+  l.textColor = ACCENT;
+  for (const item of items.slice(0, MEAL_ITEMS)) {
+    const t = col.addText(item);
+    t.font = Font.systemFont(11);
+    t.textColor = FG;
+    t.lineLimit = 1;
+    t.minimumScaleFactor = 0.8;
+  }
+}
+
+// One meal: title, then BMC halls | Haverford DC. Each column opens its own menu page.
+function addMeal(parent, m) {
+  const block = parent.addStack();
+  block.layoutVertically();
+
+  const dayName = new Date(m.date).toLocaleDateString([], { weekday: 'short' });
+  const brunch = m.hcType === 'brunch' || m.bmc.some(h => h.brunch);
+  const title = block.addText(`🍽 ${m.meal === 'dinner' ? 'Dinner' : brunch ? 'Brunch' : 'Lunch'} · ${dayName}`);
+  title.font = Font.semiboldSystemFont(12);
+  title.textColor = FG_DIM;
+  block.addSpacer(6);
+
+  const body = block.addStack();
+  body.layoutHorizontally();
+  body.topAlignContent();
+  body.spacing = 12;
+
+  const bmc = body.addStack();
+  bmc.layoutVertically();
+  bmc.url = BMC_MENU_URL;
+  if (!m.bmc.length) addMealList(bmc, 'BMC', ['no menu posted']);
+  m.bmc.forEach((h, i) => {
+    if (i) bmc.addSpacer(4);
+    addMealList(bmc, h.hall, h.items);
+  });
+
+  const hc = body.addStack();
+  hc.layoutVertically();
+  hc.url = hcMenuUrl(m.hcType || m.meal, new Date(m.date));
+  addMealList(hc, 'Haverford DC', m.hc.length ? m.hc : ['no menu posted']);
+}
+
+function addMeals(w, meals, stacked) {
+  w.addSpacer(10);
+  const rule = w.addStack();
+  rule.size = new Size(0, 1);
+  rule.backgroundColor = new Color('#ffffff', 0.15);
+  w.addSpacer(8);
+
+  // iPad extra-large is wide: lunch and dinner side by side. iPhone extra-large portrait is tall: stacked.
+  const row = w.addStack();
+  if (stacked) row.layoutVertically();
+  else { row.layoutHorizontally(); row.topAlignContent(); }
+  row.spacing = stacked ? 12 : 20;
+  meals.forEach(m => addMeal(row, m));
+}
+
+function buildMedium(w, now, meals, stacked) {
   w.setPadding(14, 16, 12, 16);
   addUpdated(addHeader(w, { emoji: 15, title: 14 }), now).rightAlignText();
   w.addSpacer(8);
@@ -185,6 +365,7 @@ function buildMedium(w, now) {
   const body = w.addStack();
   body.layoutHorizontally();
   body.spacing = 12;
+  if (meals) body.url = SCHEDULE_URL;
 
   const sizes = { header: 12, headerGap: 6, big: 24, small: 15, bigDelta: 14, smallDelta: 12, rowGap: 3 };
   const bmc = nextDepartures(SCHEDULE, 'leavesBMC', now, ROWS_PER_SIDE);
@@ -197,8 +378,10 @@ function buildMedium(w, now) {
 
   addColumn(body, '← From Haverford', hc, sizes);
 
+  if (meals) addMeals(w, meals, stacked);
+
   w.addSpacer();
-  const hint = w.addText('tap to see full schedule');
+  const hint = w.addText(meals ? 'tap bus times for the schedule · tap a menu for the full menu' : 'tap to see full schedule');
   hint.font = Font.systemFont(9);
   hint.textColor = FG_DIM;
   hint.centerAlignText();
@@ -296,8 +479,9 @@ async function buildWidget() {
   w.backgroundGradient = makeGradient();
 
   const family = (typeof config !== 'undefined' && config.widgetFamily) || 'medium';
+  const big = family === 'large' || family === 'extraLarge' || family === 'extraLargePortrait';
   if (family === 'small') buildSmall(w, now);
-  else                    buildMedium(w, now);
+  else                    buildMedium(w, now, big ? await loadMeals(now, family !== 'large') : null, family === 'extraLargePortrait');
 
   return w;
 }
@@ -331,6 +515,12 @@ if (config.runsInWidget) {
   Script.setWidget(widget);
 } else if (config.widgetFamily === 'small') {
   await widget.presentSmall();
+} else if (config.widgetFamily === 'extraLargePortrait') {
+  await widget.presentExtraLargePortrait();
+} else if (config.widgetFamily === 'extraLarge') {
+  await widget.presentExtraLarge();
+} else if (config.widgetFamily === 'large') {
+  await widget.presentLarge();
 } else {
   await widget.presentMedium();
 }
